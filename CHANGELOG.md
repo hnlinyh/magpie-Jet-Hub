@@ -11,18 +11,6 @@
 
 ## 1.0.0（未发布）
 
-- `fix(vendor)`: **ZCode 模型列表补上最新旗舰 `GLM-5.4`**（2026-12-04）。
-  上游 `GET /api/v1/client/configs` 的 `data.builtinModels` 仍只列 `GLM-5.3` /
-  `GLM-5.3-Flash`，`GLM-5.4` 只在 `data.configs.builtin_provider_config_json`
-  指向的 provider config（r52 的 `providerConfigRules.providerRules[]`）里 ——
-  vendor 只读前者，所以 Jet Hub 的 zcode 目录一直停在 5.3。新增**第 8 类**本地补丁
-  （`lib/zcode-upstream.js` 的 `fetchZcodeModels` 按同一份 20s 预算再取那次 JSON、
-  并入 coding-plan 的模型并照 `modelConfigRules` 合并能力；`lib/zcode-transport.js`
-  的 `CHANNEL_MODELS['coding-plan']` 补 `glm-5.4` 以免落到免费腿）。**只增不减**：
-  provider config 取不到时行为与上游逐字一致。补丁文件 13 → **15**，逐字节一致
-  1321 → **1319**（`docs/vendor.md` / `scripts/verify-vendor.mjs` 同步更新）。
-  护栏：新 `tests/t-zcode-models.mjs`（假上游，验 5.4 被列出 / 5.3 不重复 / 取不到时退回）
-  + `t-vendor-patches` 第 4 节（补丁字符串还在）。
 - `feat(vendor)`: **同步上游到 `3c99183`（`0.2.1-rc.5`，365 个提交），接入豆包 / AgnesCode 三家渠道（家数 29 → 32）**。
 
   `vendor/` 从 `1d12f80` 升到 `3c9918367baf7d26cc09528156c0afaf50849630`：

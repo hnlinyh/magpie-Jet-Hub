@@ -1302,94 +1302,11 @@ export async function fetchZcodeModels(credential, fetchImpl = fetch) {
                 ...defaultReasoningLevel !== undefined ? { defaultReasoningLevel } : {},
             });
         }
-        // ★ 本仓补丁（2026-12-04，第 8 类）：最新旗舰模型（如 GLM-5.4）只在
-        //   `data.configs.builtin_provider_config_json` 指向的 provider config 的
-        //   `providerConfigRules.providerRules[].config.builtinModelIds` 里，而
-        //   `data.builtinModels` 只列 builtin 的 GLM-5.3 / GLM-5.3-Flash ⇒ 只读前者
-        //   永远看不到最新模型。按同一份 20s 预算再取那次 JSON，把 coding-plan 的
-        //   模型补进来；能力字段照 `modelConfigRules` 合并（后写的规则覆盖先写的，
-        //   与官方客户端的 modelsOf 同口径）。取不到就只用 builtinModels —— 与上游
-        //   原行为逐字一致，不影响已有目录，也不让一次失败把 provider 变空。
-        const planConfigUrl = parsed.data?.configs?.builtin_provider_config_json;
-        if (typeof planConfigUrl === 'string' && planConfigUrl.startsWith('https://')) {
-            try {
-                const planResponse = await fetchWithTimeout(fetchImpl, planConfigUrl, {
-                    method: 'GET',
-                    headers: { 'User-Agent': `ZCode/${appVersion}`, Accept: 'application/json' },
-                }, 20_000);
-                if (planResponse.ok) {
-                    const have = new Set(models.map((model) => model.id.toLowerCase()));
-                    for (const model of codingPlanModels(await planResponse.json(), have))
-                        models.push(model);
-                }
-            }
-            catch {
-                /* 取不到就只用 builtinModels */
-            }
-        }
         return models.length > 0 ? models : undefined;
     }
     catch {
         return undefined;
     }
-}
-/**
- * 本仓补丁（2026-12-04，第 8 类）：coding-plan 的模型表。
- *
- * 最新旗舰模型只在 `builtin_provider_config_json` 的 providerRules 里（实测 r52：
- * `account:zai-individual-coding-plan` 的 builtinModelIds 是
- * `["GLM-5.4","GLM-5.3","GLM-5.3-Flash"]`），`data.builtinModels` 不含它们。
- * 取所有以 `-coding-plan` 结尾的 plan（individual / team，两个站点同表）的并集；
- * 能力字段按 `modelConfigRules.modelRules` **顺序**合并（后匹配覆盖先匹配）。
- * 已在 builtinModels 里的 id（`have`）跳过，避免重复与覆盖既有条目。
- */
-function codingPlanModels(cfg, have) {
-    const c = cfg?.config ?? {};
-    const ids = [];
-    const seen = new Set();
-    for (const rule of c.providerConfigRules?.providerRules ?? []) {
-        if (!String(rule?.providerId ?? '').endsWith('-coding-plan'))
-            continue;
-        for (const id of rule?.config?.builtinModelIds ?? []) {
-            const key = String(id).toLowerCase();
-            if (seen.has(key) || have.has(key))
-                continue;
-            seen.add(key);
-            ids.push(String(id));
-        }
-    }
-    const out = [];
-    for (const id of ids) {
-        const model = { id, name: id, contextWindow: 200_000, maxTokens: 32_768, supportsImage: false };
-        for (const rule of c.modelConfigRules?.modelRules ?? []) {
-            let re;
-            try {
-                re = new RegExp(`^(?:${rule.modelMatch})$`, 'i');
-            }
-            catch {
-                continue;
-            }
-            if (!re.test(id))
-                continue;
-            const x = rule.config ?? {};
-            if (x.properties?.contextWindow > 0)
-                model.contextWindow = x.properties.contextWindow;
-            if (x.optionSpecs?.maxOutputTokens?.max > 0)
-                model.maxTokens = x.optionSpecs.maxOutputTokens.max;
-            if (typeof x.properties?.inputFormat?.supportsImage === 'boolean')
-                model.supportsImage = x.properties.inputFormat.supportsImage;
-            const values = x.optionSpecs?.reasoningLevel?.values;
-            if (Array.isArray(values)) {
-                // disabled/enabled 是「开关」不是 effort 名；DSH 会把它当
-                // output_config.effort 原样下发 ⇒ 只收真正的 effort 档位。
-                const effortsOnly = values.filter((v) => typeof v === 'string' && v !== 'disabled' && v !== 'enabled');
-                if (effortsOnly.length > 0)
-                    model.reasoningLevels = orderReasoningLevels(effortsOnly);
-            }
-        }
-        out.push(model);
-    }
-    return out;
 }
 /**
  * 把档位键排成 IDE 的展示序。
