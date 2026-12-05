@@ -2,7 +2,7 @@
  * `vendor/` 的本地补丁**还在不在** —— 只覆盖那些没有别处盯着的。
  *
  * `docs/vendor.md` 的「版本怎么升」写着：升级 = clone 上游 → `npm install` 构建 →
- * **重打 7 类补丁（13 个文件）**。那一步是「整片覆盖」，而且每一类都**静默**：
+ * **重打 8 类补丁（15 个文件）**。那一步是「整片覆盖」，而且每一类都**静默**：
  * 不报错，只出症状。其余几类各有自己的用例（`t-backup-keep` 的 `keepDisabledModels`、
  * `t-magicrew-creds` 的 IndexedDB 读取与 `leveldb-sstable`、`t-rpc-cover` 第 8 节的
  * 「全关即意图」），本文件只补两条**原来零覆盖**的：
@@ -121,6 +121,23 @@ console.log('· 3  magicrew 两个 .d.ts 的声明与实现对齐（2026-11-08 P
   ok(/export declare function idbCredentialsIn\(text: string\): \{/.test(localDts),
     '… 且导出了 idbCredentialsIn(text: string)')
 }
+console.log('· 4  zcode 模型目录补丁：fetchZcodeModels 补读 provider config、CHANNEL_MODELS 补 glm-5.4')
+{
+  // ⑧ 的两处补丁都打在 `vendor/lib/*.js` 上，同步会整片覆盖：
+  //   - zcode-upstream：只读 `data.builtinModels`（只有 5.3 / 5.3-Flash）⇒ 永远看不到 GLM-5.4；
+  //   - zcode-transport：`CHANNEL_MODELS['coding-plan']` 少 glm-5.4 ⇒ 未知 id 退回免费 start-plan 腿。
+  // 行为级用例见 `t-zcode-models.mjs`；这里只钉「补丁字符串还在」，覆盖时立刻报红。
+  const up = read(join(ROOT, 'vendor', 'lib', 'zcode-upstream.js'))
+  ok(/function codingPlanModels\(cfg, have\)/.test(up), 'zcode-upstream.js 定义了 codingPlanModels(cfg, have)')
+  ok(/parsed\.data\?\.configs\?\.builtin_provider_config_json/.test(up),
+    '… 且读的是 configs.builtin_provider_config_json')
+  ok(/planResponse\s*=\s*await fetchWithTimeout\(fetchImpl, planConfigUrl/.test(up),
+    '… 且用传入的 fetchImpl 取那次 JSON（可桩、受超时约束）')
 
-console.log(`\n${failed === 0 ? '✓ 全部通过' : `✗ ${failed} 项失败`}（${total} 项：gemini 常量拆分 + types.d.ts 契约）`)
+  const tr = read(join(ROOT, 'vendor', 'lib', 'zcode-transport.js'))
+  ok(/'coding-plan': \['glm-5\.3', 'glm-5\.3-flash', 'glm-5\.4'\]/.test(tr),
+    "zcode-transport.js 的 CHANNEL_MODELS['coding-plan'] 含 glm-5.4")
+}
+
+console.log(`\n${failed === 0 ? '✓ 全部通过' : `✗ ${failed} 项失败`}（${total} 项：gemini 常量拆分 + types.d.ts 契约 + zcode 补丁）`)
 process.exit(failed === 0 ? 0 : 1)

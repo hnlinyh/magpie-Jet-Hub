@@ -1,6 +1,6 @@
 # `vendor/` 的来源、许可与差异
 
-`vendor/` 是上游插件本体的一份**构建产物快照**，随本仓库分发。它不是本仓库的代码，也不在本仓库修改行为 —— 只有下面列出的 13 个文件因规避扫描器、补一个读取路径或补一处「全关即意图」而改过写法。
+`vendor/` 是上游插件本体的一份**构建产物快照**，随本仓库分发。它不是本仓库的代码，也不在本仓库修改行为 —— 只有下面列出的 15 个文件因规避扫描器、补一个读取路径、补一处「全关即意图」或补读最新模型目录而改过写法。
 
 ## 来源
 
@@ -41,7 +41,7 @@ cp -r lib locale package.json LICENSE /path/to/magpie-Jet-Hub/vendor/
 
 ## 与上游构建产物的差异
 
-`lib/` 共 1334 个文件，其中 **1321 个与上游逐字节一致**（按下面「取法」自己 `git clone` + `npm install` 构建时）；`locale/` 2 个全部一致。⚠️ 若改成拿 **npm 包**来比（上游作者用别版 esbuild 构建），`lib/client/jet-hub.js` 会差 3 字节 —— 那时是「真逐字节 **1320** + 归一化 **1** = 一致 **1321**」，见下节。剩下 13 个（7 类改动；`lib/gemini-oauth.*`、`lib/backup.*`、`lib/baizhi-rpc.*` 各是一对 `.js` / `.d.ts`，`lib/jet-hub-rpc.js` 配 `lib/types.d.ts`；magicrew 的三处改动落在 `lib/magicrew-browser-login.js` + `.d.ts`（两类）、`lib/magicrew-local-browser.js` + `.d.ts`、`lib/leveldb-sstable.js` 上）：
+`lib/` 共 1334 个文件，其中 **1319 个与上游逐字节一致**（按下面「取法」自己 `git clone` + `npm install` 构建时）；`locale/` 2 个全部一致。⚠️ 若改成拿 **npm 包**来比（上游作者用别版 esbuild 构建），`lib/client/jet-hub.js` 会差 3 字节 —— 那时是「真逐字节 **1318** + 归一化 **1** = 一致 **1319**」，见下节。剩下 15 个（8 类改动；`lib/gemini-oauth.*`、`lib/backup.*`、`lib/baizhi-rpc.*` 各是一对 `.js` / `.d.ts`，`lib/jet-hub-rpc.js` 配 `lib/types.d.ts`；magicrew 的三处改动落在 `lib/magicrew-browser-login.js` + `.d.ts`（两类）、`lib/magicrew-local-browser.js` + `.d.ts`、`lib/leveldb-sstable.js` 上；⑧ 的两处改动落在 `lib/zcode-upstream.js` + `lib/zcode-transport.js`）：
 
 | 差异 | 原因 |
 |---|---|
@@ -55,11 +55,12 @@ cp -r lib locale package.json LICENSE /path/to/magpie-Jet-Hub/vendor/
 | `lib/jet-hub-rpc.js` 的 `model.setDisabledMany` 在「黑名单覆盖该家全量目录」时补设供应商关闭意图 | 上游两个关闭入口语义不一致：`model.setAllDisabled`（「关闭全部」）默认 `closeProvider = true`，而 `model.setDisabledMany` **从不落意图**。magpie 的 provider 弹窗把「全部未勾选」原样传成 `modelIds`（实测 34 个全传）⇒ 黑名单 = 该家全量 ⇒ 下次打开弹窗 34 个模型全带「已在 Jet Hub 关闭」⇒ 勾选仍是 0 ⇒ 再保存还是全传，**死循环**，清空一次保存一次又满。补设意图后「打开供应商」能一把全恢复，配置里只多一个布尔而不是 34 条死键。判据用 `fullCatalogIds` 的**纯净并集**（`readableCatalogIds` 的 `known` 已把黑名单并进去，拿它判恒真）；目录不完整时不猜。未覆盖全量时一个字节都不变 |
 | `lib/baizhi-rpc.js` 与 `.d.ts` 新增 `baizhi.setSession` | 只把控制台网页登录态（`sl-session` + `baizhi_session`）写进凭据的 `session_cookie`，**不碰账号条目** —— 与 `monkeycode.setSession` 逐条同型。上游只有 `addAccount` / `setApiKey`（都要人手工抄 `sk-`），而积分 / 签到**只认 cookie**（拿 Key 打 `/api/v1/user/*` 恒 401），浏览器登录又必须在**可见**窗口里真人操作 ⇒ 装在服务器上时「贴 Key 能建号、但积分永远读不出来」。语义照抄 monkeycode：字段缺失 = 只读不写（回报 `hasSession`）、传空串 = 清除会话；写入是**合并**（`{...previous}` 再覆盖 `session_cookie`），丢了 `access_token` 账号就再也发不出消息 |
 | `lib/types.d.ts` 的 `RpcModelSetDisabledManyRequest` 多一个 `closeProvider` 选项 | 与上一条配套的类型声明。`setDisabledMany` 新增的 `closeProvider` 与 `setAllDisabled` 同名同义（默认 `true`）；不补类型的话，调用方按 `.d.ts` 传参会报「对象字面量只能指定已知属性」 |
-| 没有 npm 包里的 `README.md` 与 `cordis.patch.yml`（缺失项，不计入上面的 7 类） | 那是 DSH 前端与插件补丁用的，magpie 侧用不到 |
+| `lib/zcode-upstream.js` 的 `fetchZcodeModels` 补读 provider config、`lib/zcode-transport.js` 的 `CHANNEL_MODELS['coding-plan']` 补 `glm-5.4` | 上游 `GET /api/v1/client/configs` 的 `data.builtinModels` 仍只列 `GLM-5.3` / `GLM-5.3-Flash`，最新旗舰 `GLM-5.4` 只在 `data.configs.builtin_provider_config_json` 指向的 provider config（r52）的 `providerConfigRules.providerRules[].config.builtinModelIds` 里 ⇒ 只读 `builtinModels` 永远看不到最新模型（这是 Jet Hub 的 zcode 模型列表停在 5.3 的根因，2026-12-04）。补丁按同一份 20 秒预算再取那次 JSON、并入 coding-plan 的模型并照 `modelConfigRules` 合并能力；`CHANNEL_MODELS` 补 `glm-5.4`，否则 `resolveChannelFor` 会把未知的 5.4 退回免费 start-plan 腿。**只增不减**：取不到 provider config 时行为与上游逐字一致 |
+| 没有 npm 包里的 `README.md` 与 `cordis.patch.yml`（缺失项，不计入上面的 8 类） | 那是 DSH 前端与插件补丁用的，magpie 侧用不到 |
 
 保留时长为什么分平台：判据「只删够老的」是启发式。Windows 上还有第二道网（正被占用的文件删不掉，`rmSync` 抛 `EPERM`/`EBUSY`）；**POSIX 没有这道网** —— `unlink` 对已打开的文件是合法操作，删除会成功，于是「删了正在用的目录」反而成功，只是把那个窗口弄坏。所以 POSIX 只能靠阈值自保，取 6 小时。真正在用的目录存活上限是登录本身 4 分钟（`MAGICREW_BROWSER_LOGIN_TIMEOUT_MS = 240_000`），两个阈值相对它至少有 4 倍余量（按同文件注释的 13 分钟总寿命算：Windows 1h ≈ 4.6×、POSIX 6h ≈ 27.7×）。
 
-除这 13 个文件之外，本仓库对上游代码**没有其它改动**。
+除这 15 个文件之外，本仓库对上游代码**没有其它改动**。
 
 > **2026-11-11 追加的第 7 类（13 个文件）**：`lib/baizhi-rpc.js` 与 `.d.ts` 新增 `baizhi.setSession`
 > —— 与 `monkeycode.setSession` 逐条同型，只把控制台网页登录态（`sl-session` +
@@ -95,17 +96,17 @@ cd /path/to/magpie-Jet-Hub && node scripts/verify-vendor.mjs /tmp/up2
 
 它做四件事，任何一条不符就退出码 1 并逐条点名：
 
-1. `lib/` 逐文件 sha256：**文件数 1334**、**一致 1321** 必须与上面那张表对得上
-   （⚠ 自己构建时这 1321 就是真逐字节；拿 **npm 包**比时是 1320 + 1 个靠归一化算一致。
+1. `lib/` 逐文件 sha256：**文件数 1334**、**一致 1319** 必须与上面那张表对得上
+   （⚠ 自己构建时这 1319 就是真逐字节；拿 **npm 包**比时是 1318 + 1 个靠归一化算一致。
    `lib/client/jet-hub.js` 由 esbuild 打包，`__export` 的变量名取入口 basename ——
    本仓 `package.json` 声明的 `esbuild ^0.24.0` 给 `client_exports`，而上游作者发 npm 包
    用的 0.25.x 给 `index_exports`，**差 3 字节**。这**不是**补丁也不是污染：脚本把这个
-   变量名抹平成 `EXPORTS` 再比，干净快照仍算「一致」（1321 成立）；**另外单独钉「两种
+   变量名抹平成 `EXPORTS` 再比，干净快照仍算「一致」（1319 成立）；**另外单独钉「两种
    拼写恰有一个出现 3 次、另一个 0 次」** —— 混合拼写（3 处里改 1 处）归一化后仍相等，
    而那是 `ReferenceError`（插件完全无法加载），2026-11-10 对抗审查 P1-1）；
-2. 差异集合必须**恰好等于**补丁表那 13 个文件 —— 少一个 = 补丁被同步覆盖（静默故障），
+2. 差异集合必须**恰好等于**补丁表那 15 个文件 —— 少一个 = 补丁被同步覆盖（静默故障），
    多一个 = 快照被别的动作污染过。**每个补丁文件还核 sha256 指纹**（`PATCH_SHA256`），
-   所以「补丁文件被人手改」也抓得到 —— 有意改补丁时跑 `--print-hashes` 更新那 13 行；
+   所以「补丁文件被人手改」也抓得到 —— 有意改补丁时跑 `--print-hashes` 更新那 15 行；
 3. `lib/*.map` **666 个 / 4.61 MiB**、`locale/` 2 个逐字节一致（两个数都是断言，不是只打印）；
 4. `vendor/package.json` 的版本号与上游同一次提交一致（并打出依赖树，换机漏依赖就
    表现成「控制台打不开」）。
@@ -120,7 +121,7 @@ cd /path/to/magpie-Jet-Hub/vendor/lib && find . -type f -exec sha256sum {} + | s
 diff /tmp/up2/a.txt /tmp/up2/b.txt
 ```
 
-注意：`diff` 应该**只**列出上表那 13 个文件；拿 **npm 包**比会多列出 `lib/client/jet-hub.js`（esbuild 产物，随工具链版本漂移，见上）。多出任何一个都说明快照被别的动作污染过。
+注意：`diff` 应该**只**列出上表那 15 个文件；拿 **npm 包**比会多列出 `lib/client/jet-hub.js`（esbuild 产物，随工具链版本漂移，见上）。多出任何一个都说明快照被别的动作污染过。
 
 `vendor/` 里有 666 个 `.map`（source map，约 4.61 MiB）运行时用不到，留着是为了与上游构建产物尽量逐字节一致、方便 diff 校验。要在意仓库体积可以删，不影响运行。
 
@@ -129,7 +130,7 @@ diff /tmp/up2/a.txt /tmp/up2/b.txt
 行号在补丁点之后偏 8 行（同理，`lib/magicrew-local-browser.d.ts` 也改了、`.d.ts.map` 同样没重生成 —— 理由完全相同）。不重生成的三条理由：① 运行时用不到（上一条）；② 它没有
 `sourcesContent` 字段，重生成必须拿上游 `src/types.ts` 重跑 `tsc` —— 本仓库做不到，而手改
 `mappings` 的 VLQ 编码一旦改错只会让跳转更乱，且**没有任何测试能发现**；③ 保持逐字节一致
-才能让上面那条 `diff` 校验维持「**1321 个一致**」这个可复核的基线（1334 − 13 补丁；拿 npm 包比时 `diff -r` 会多列 1 个 `client/jet-hub.js`，脚本归一化后仍是 1321）。这个偏差
+才能让上面那条 `diff` 校验维持「**1319 个一致**」这个可复核的基线（1334 − 15 补丁；拿 npm 包比时 `diff -r` 会多列 1 个 `client/jet-hub.js`，脚本归一化后仍是 1319）。这个偏差
 **只影响 `types.d.ts`、`magicrew-local-browser.d.ts` 与 `magicrew-browser-login.d.ts` 三个文件的编辑器跳转**（后两者同样只有
 `.d.ts` 改了、`.d.ts.map` 没重生成 —— 经 `grep -c sourcesContent` 确认两份 `.map` 都没有
 `sourcesContent`，② 那条理由对它逐字成立），不影响编译或运行时行为（本仓库不编译类型
@@ -141,19 +142,23 @@ diff /tmp/up2/a.txt /tmp/up2/b.txt
 `vendor/` 是随仓库分发的快照，不跟着 npm 自动走。升版本要：
 
 1. 重新 clone / 构建上游，替换 `lib/`、`locale/`、`package.json`、`LICENSE`
-2. 把上面那 **7 类**改动重新应用。逐类点名（对应顶部差异表的 10 行 / 13 个文件 —— ② 拆 3 行、⑤ 拆 2 行，其余各类 1 行）：
+2. 把上面那 **8 类**改动重新应用。逐类点名（对应顶部差异表的 11 行 / 15 个文件 —— ② 拆 3 行、⑤ 拆 2 行，其余各类 1 行）：
    ① `lib/gemini-oauth.js` / `.d.ts` 的两个默认 client 常量拆成两段；② magicrew 补读 IndexedDB
    （`lib/magicrew-browser-login.js` / `lib/magicrew-local-browser.js` 各一对 `.js` / `.d.ts`）；
    ③ 开窗前回收一次性 profile（同一个 `lib/magicrew-browser-login.js`）；④ `lib/backup.js` 的
    `keepDisabledModels`（配 `.d.ts`）；⑤ `lib/jet-hub-rpc.js` 的「黑名单覆盖全量即补设供应商关闭意图」
    与 `lib/leveldb-sstable.js` 的 WAL 分片重组；⑥ `lib/types.d.ts` 的
-   `RpcModelSetDisabledManyRequest.closeProvider` 类型；⑦ `lib/baizhi-rpc.js` / `.d.ts` 新增
-   `baizhi.setSession`（给已有账号补网页登录态；字段缺失 = 只读、空串 = 清除、合并写不丢 `access_token`）
+    `RpcModelSetDisabledManyRequest.closeProvider` 类型；⑦ `lib/baizhi-rpc.js` / `.d.ts` 新增
+   `baizhi.setSession`（给已有账号补网页登录态；字段缺失 = 只读、空串 = 清除、合并写不丢 `access_token`）；
+   ⑧ `lib/zcode-upstream.js` 的 `fetchZcodeModels` 补读 `configs.builtin_provider_config_json`
+   （provider config 的 coding-plan `builtinModelIds`，`GLM-5.4` 等新模型只在这里）与
+   `lib/zcode-transport.js` 的 `CHANNEL_MODELS['coding-plan']` 补 `glm-5.4`（选腿）—— 只增不减，
+   取不到 provider config 时行为与上游逐字一致。
    —— 外加上面那条「三个 `.d.ts` 的 `.map` 不重生成」的决策。
-   **7 类都有测试盯着，漏打的直接红**：`t-backup-keep`（④）、`t-magicrew-creds`（②③与
+  **8 类都有测试盯着，漏打的直接红**：`t-backup-keep`（④）、`t-magicrew-creds`（②③与
    `leveldb-sstable`）、`t-rpc-cover` 第 8 节（⑤的意图补丁与空目录守卫）、`t-vendor-patches`
    （①的「拆成两段」形态与拼出来的长度、⑥的 `closeProvider` 两处、以及 ② 的两个 `.d.ts` 声明
-   是否跟上实现）、`t-baizhi-paste-session`【4】（⑦的 `setSession` 三态与合并写）。唯一**没有**自动断言的是「`.d.ts.map` 不重生成」—— 它只影响编辑器跳转行号，
+  是否跟上实现）、`t-baizhi-paste-session`【4】（⑦的 `setSession` 三态与合并写）、`t-zcode-models`（⑧：provider config 的 `GLM-5.4` 被列出、`builtinModels` 既有条目仍保留、取不到时退回原目录）。唯一**没有**自动断言的是「`.d.ts.map` 不重生成」—— 它只影响编辑器跳转行号，
    判据是「与上游逐字节一致」，按上一条的基线人工核。
 3. 加/减 provider 时：`src/plugin.mjs` 的 `DSH_PROVIDERS` + `NAMES` + `FALLBACK_MODELS`、`index.mjs` 的具名工厂、`src/icons.mjs`、`scripts/snapshot-models.mjs` 的 `NAMES`、`tests/t-plugin.mjs` 的 `EXPECTED_PROVIDER_COUNT`、`tests/t-new-account.mjs` 的两处 `=== N`
 4. 跑 `node scripts/test-all.mjs` 与 `node scripts/snapshot-models.mjs`（后者需要有一个加载了**新** vendor 的宿主在跑；magpie 不热重载插件，旧宿主还在时用 `JET_HUB_META_PORT=<新容器端口>` 指定）

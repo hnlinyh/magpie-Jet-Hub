@@ -38,7 +38,10 @@ const CHANNEL_MODELS = {
     // ⚠ 只开官方 `builtinModelIds` 确认过的两个（`GLM-5.3` / `GLM-5.3-Flash`）。
     //   远端 `GET api.z.ai/api/anthropic/v1/models` 实测有 11 个，但官方做了白名单
     //   限制；其余 9 个订阅是否覆盖**未验证**（见设计文档 §9 的待实测清单）。
-    'coding-plan': ['glm-5.3', 'glm-5.3-flash'],
+    // ★ 本仓补丁（2026-12-04，第 8 类）：GLM-5.4 只在 provider config 的
+    //   coding-plan 规则里（r52 实测），不补进来会被 resolveChannelFor 当成
+    //   未知模型退回 start-plan（免费通道）—— 付费账号的旗舰请求就走错腿。
+    'coding-plan': ['glm-5.3', 'glm-5.3-flash', 'glm-5.4'],
 };
 /** 该凭据能否走这条通道。 */
 function available(credential, channel) {
